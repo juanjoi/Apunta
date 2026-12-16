@@ -1,5 +1,9 @@
+# Official Node image from its mirror on Amazon ECR Public, so builds do not
+# depend on Docker Hub being reachable from the CI runners.
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24-alpine
+
 # Build
-FROM node:24-alpine AS build
+FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -7,7 +11,7 @@ COPY . .
 RUN npx nuxt prepare && npm run build
 
 # Runtime: the compiled output does not need node_modules
-FROM node:24-alpine
+FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \

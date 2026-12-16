@@ -31,7 +31,7 @@ Igual que `quereseres`, para no mantener dos formas de hacer lo mismo:
 - **Arrastre con `vue-draggable-plus`** (SortableJS), con eventos de puntero también con ratón (`forceFallback`), para que se comporte igual con ratón, dedo y lápiz.
 - **CSS propio con variables**, sin librerías: la interfaz es una pantalla.
 - **Vitest** para las pruebas.
-- **Imagen Docker** sobre Node 24 en Alpine, publicada en GitHub Container Registry al etiquetar.
+- **Imagen Docker** sobre Node 24 en Alpine, publicada en GitHub Container Registry al etiquetar. La imagen base se descarga de la réplica oficial de Docker Hub en Amazon ECR Public, y se construye con el Docker del propio runner: al publicar la primera versión, los runners de GitHub no conseguían descargar nada de Docker Hub.
 
 ## Pendiente
 
