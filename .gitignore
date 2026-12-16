@@ -1,0 +1,17 @@
+# Datos locales de desarrollo
+/data/
+
+# Nuxt
+node_modules/
+.nuxt/
+.output/
+.data/
+dist/
+
+# Sistema y editores
+.DS_Store
+.vscode/
+.idea/
+
+# Entorno
+.env

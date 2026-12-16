@@ -1,0 +1,31 @@
+# ¡Apunta! on a host that already runs Traefik.
+# PROXY_NETWORK is the Docker network Traefik reads from; the entry point
+# and certificate resolver are the ones defined in that Traefik.
+# Run: docker compose -f compose.existing-traefik.yaml up -d
+name: apunta
+
+services:
+  apunta:
+    image: ghcr.io/juanjoi/apunta:${APUNTA_VERSION:-0.1.0}
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-UTC}
+      - NUXT_ALLOWED_ORIGINS=https://${APUNTA_HOST:?set APUNTA_HOST in .env}
+    volumes:
+      - data:/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.apunta.rule=Host(`${APUNTA_HOST}`)
+      - traefik.http.routers.apunta.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.apunta.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.apunta.loadbalancer.server.port=3000
+    networks:
+      - proxy
+
+volumes:
+  data:
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true
