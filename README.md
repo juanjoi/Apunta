@@ -1,19 +1,21 @@
 # ¡Apunta!
 
-La lista de la compra de casa, lo más sencilla posible: se apunta lo que falta, se tacha en el súper y se vacía el carro al volver. Una sola lista para toda la familia, desde el móvil, la tablet o el ordenador, e instalable en el móvil como una aplicación más.
+La lista de la compra de casa, lo más sencilla posible: se apunta lo que falta, se tacha en el súper y se vacía el carro al volver. Varias listas compartidas por toda la familia (súper, farmacia…), desde el móvil, la tablet o el ordenador, e instalable en el móvil como una aplicación más.
 
 ## Funciones
 
 | Función | Estado |
 | --- | --- |
-| Una sola lista compartida por toda la casa | Hecho |
-| Añadir un producto con una cantidad opcional en texto libre (*2*, *1 kg*, *la grande*) | Hecho |
+| Varias listas compartidas por toda la casa, en una tira de pestañas junto al título: un toque cambia de lista, + crea otra, y la abierta se marca como predeterminada, se renombra o se borra desde su pestaña | Hecho |
+| La lista abierta va en la dirección, así que *Atrás* vuelve a la anterior y se puede enviar el enlace de una lista | Hecho |
+| Añadir un producto; la cantidad es 1 salvo que se cambie con − y + antes de añadirlo | Hecho |
 | Sin duplicados: si ya está apuntado, se avisa; si estaba en el carro, vuelve a la lista | Hecho |
 | Tachar y destachar tocando el producto; lo tachado baja a *En el carro* | Hecho |
 | Cambiar el orden de la lista arrastrando cada producto por su asa, con ratón o con el dedo | Hecho |
-| Editar nombre y cantidad, y quitar un producto con *Deshacer* | Hecho |
+| Cambiar la cantidad en cualquier momento con − y + en el propio producto | Hecho |
+| Cambiar el nombre con el lápiz que hay junto a él, y quitar un producto con *Deshacer* | Hecho |
 | Vaciar el carro de una vez, con *Deshacer* | Hecho |
-| Sugerencias de lo comprado otras veces, con su última cantidad: un toque y está apuntado | Hecho |
+| Sugerencias de lo comprado otras veces: un toque y está apuntado | Hecho |
 | Funciona sin conexión: los cambios se guardan en el móvil y se envían al volver la conexión | Hecho; sin HTTPS, solo con la aplicación ya abierta |
 | Los cambios hechos en otro dispositivo aparecen sin recargar | Hecho |
 | Instalable en el móvil (PWA) | Hecho; necesita HTTPS en el servidor |
@@ -24,7 +26,7 @@ La lista de la compra de casa, lo más sencilla posible: se apunta lo que falta,
 | Documento | Contenido |
 | --- | --- |
 | [Requisitos](docs/requisitos.md) | Qué debe hacer la aplicación y con qué calidad |
-| [Modelo de datos](docs/modelo-datos.md) | Productos de la lista, sugerencias y el fichero JSON |
+| [Modelo de datos](docs/modelo-datos.md) | Listas, sus productos, sugerencias y el fichero JSON |
 | [API](docs/api.md) | La API REST |
 | [Decisiones](docs/decisiones.md) | Lo decidido, lo pendiente y la tecnología elegida |
 

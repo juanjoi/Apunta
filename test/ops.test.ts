@@ -1,76 +1,122 @@
 import { describe, expect, it } from 'vitest'
-import type { Item, Product } from '#shared/schemas'
+import type { Item, Product, ShoppingList } from '#shared/schemas'
 import { applyOp, moveTo, request, sortItems, suggest, type ListState } from '../app/utils/ops'
 
 const at = '2026-12-15T10:00:00.000Z'
 const ID = (n: number) => `01JF${String(n).padStart(22, '0')}`
+const LIST = ID(900)
+const OTHER = ID(901)
+const lists: ShoppingList[] = [
+  { id: LIST, name: 'Compra', position: 1, createdAt: at },
+  { id: OTHER, name: 'Farmacia', position: 2, createdAt: at },
+]
 
 function item(n: number, name: string, extra: Partial<Item> = {}): Item {
-  return { id: ID(n), name, quantity: '', checked: false, position: n, createdAt: at, updatedAt: at, checkedAt: null, ...extra }
+  return { id: ID(n), listId: LIST, name, quantity: 1, checked: false, position: n, createdAt: at, updatedAt: at, checkedAt: null, ...extra }
 }
 
 function product(name: string, uses: number, key = name.toLowerCase()): Product {
-  return { id: ID(uses + 100), name, key, lastQuantity: '', uses, lastUsedAt: at }
+  return { id: ID(uses + 100), listId: LIST, name, key, uses, lastUsedAt: at }
 }
 
-const empty: ListState = { items: [], products: [] }
+const empty: ListState = { lists, defaultListId: null, items: [], products: [] }
 
 describe('applyOp', () => {
   it('adds an item and remembers the product locally', () => {
-    const state = applyOp(empty, { kind: 'put', id: ID(1), body: { name: 'Pan', quantity: '1', checked: false } }, at)
-    expect(state.items).toEqual([item(1, 'Pan', { quantity: '1' })])
-    const next = applyOp(state, { kind: 'put', id: ID(5), body: { name: 'Sal', quantity: '', checked: false } }, at)
+    const state = applyOp(empty, { kind: 'put', id: ID(1), body: { listId: LIST, name: 'Pan', quantity: 2, checked: false } }, at)
+    expect(state.items).toEqual([item(1, 'Pan', { quantity: 2 })])
+    const next = applyOp(state, { kind: 'put', id: ID(5), body: { listId: LIST, name: 'Sal', quantity: 1, checked: false } }, at)
     expect(next.items[1]!.position).toBe(2)
     expect(state.products.map(p => p.key)).toEqual(['pan'])
   })
 
   it('checks, unchecks, edits and deletes', () => {
-    let state: ListState = { items: [item(1, 'Pan')], products: [] }
+    let state: ListState = { lists, defaultListId: null, items: [item(1, 'Pan')], products: [] }
     state = applyOp(state, { kind: 'patch', id: ID(1), body: { checked: true } }, '2026-12-15T11:00:00.000Z')
     expect(state.items[0]).toMatchObject({ checked: true, checkedAt: '2026-12-15T11:00:00.000Z' })
-    state = applyOp(state, { kind: 'patch', id: ID(1), body: { name: 'Pan integral', quantity: undefined } }, at)
-    expect(state.items[0]).toMatchObject({ name: 'Pan integral', quantity: '', checked: true })
+    state = applyOp(state, { kind: 'patch', id: ID(1), body: { listId: LIST, name: 'Pan integral', quantity: undefined } }, at)
+    expect(state.items[0]).toMatchObject({ name: 'Pan integral', quantity: 1, checked: true })
+    state = applyOp(state, { kind: 'patch', id: ID(1), body: { quantity: 4 } }, at)
+    expect(state.items[0]!.quantity).toBe(4)
     state = applyOp(state, { kind: 'delete', id: ID(1) }, at)
     expect(state.items).toEqual([])
   })
 
   it('clears only checked items among the given ids', () => {
-    const state: ListState = { items: [item(1, 'A', { checked: true }), item(2, 'B'), item(3, 'C', { checked: true })], products: [] }
+    const state: ListState = { lists, defaultListId: null, items: [item(1, 'A', { checked: true }), item(2, 'B'), item(3, 'C', { checked: true })], products: [] }
     const next = applyOp(state, { kind: 'clear', ids: [ID(1), ID(2)] }, at)
     expect(next.items.map(i => i.name)).toEqual(['B', 'C'])
   })
 
   it('does not change the original state', () => {
-    const state: ListState = { items: [item(1, 'Pan')], products: [] }
+    const state: ListState = { lists, defaultListId: null, items: [item(1, 'Pan')], products: [] }
     applyOp(state, { kind: 'patch', id: ID(1), body: { checked: true } }, at)
     expect(state.items[0]!.checked).toBe(false)
   })
 })
 
+describe('lists (RF-40)', () => {
+  it('positions and remembers per list', () => {
+    let state = applyOp(empty, { kind: 'put', id: ID(1), body: { listId: LIST, name: 'Pan', quantity: 1, checked: false } }, at)
+    state = applyOp(state, { kind: 'put', id: ID(2), body: { listId: OTHER, name: 'Pan', quantity: 1, checked: false } }, at)
+    expect(state.items.map(i => i.position)).toEqual([1, 1])
+    expect(state.products.map(p => p.listId)).toEqual([LIST, OTHER])
+  })
+
+  it('creates, renames and deletes a list with its items', () => {
+    let state = applyOp(empty, { kind: 'putList', id: ID(902), name: 'Casa' }, at)
+    expect(state.lists.map(l => [l.name, l.position])).toEqual([['Compra', 1], ['Farmacia', 2], ['Casa', 3]])
+    state = applyOp(state, { kind: 'putList', id: ID(902), name: 'Hogar' }, at)
+    state = applyOp(state, { kind: 'put', id: ID(1), body: { listId: ID(902), name: 'Lejía', quantity: 1, checked: false } }, at)
+    state = applyOp(state, { kind: 'deleteList', id: ID(902) }, at)
+    expect(state.lists.map(l => l.name)).toEqual(['Compra', 'Farmacia'])
+    expect(state.items).toEqual([])
+    expect(state.products).toEqual([])
+  })
+
+  it('never deletes the last list nor adds to a missing one', () => {
+    const one: ListState = { lists: [lists[0]!], defaultListId: null, items: [], products: [] }
+    expect(applyOp(one, { kind: 'deleteList', id: LIST }, at).lists).toHaveLength(1)
+    expect(applyOp(one, { kind: 'put', id: ID(1), body: { listId: OTHER, name: 'X', quantity: 1, checked: false } }, at).items).toEqual([])
+  })
+
+  it('marks an existing list as the default one', () => {
+    expect(applyOp(empty, { kind: 'defaultList', listId: OTHER }, at).defaultListId).toBe(OTHER)
+    expect(applyOp(empty, { kind: 'defaultList', listId: ID(999) }, at).defaultListId).toBeNull()
+  })
+
+  it('reorders only within its list', () => {
+    const state: ListState = { lists, defaultListId: null, items: [item(1, 'A'), item(2, 'B'), item(3, 'Z', { listId: OTHER, position: 1 })], products: [] }
+    const next = applyOp(state, { kind: 'order', listId: LIST, ids: [ID(2), ID(1)] }, at)
+    expect(next.items.find(i => i.id === ID(3))!.position).toBe(1)
+    expect(sortItems(next.items.filter(i => i.listId === LIST)).pending.map(i => i.name)).toEqual(['B', 'A'])
+  })
+})
+
 describe('order (RF-15)', () => {
-  const three = () => ({ items: [item(1, 'A'), item(2, 'B'), item(3, 'C')], products: [] })
+  const three = () => ({ lists, defaultListId: null, items: [item(1, 'A'), item(2, 'B'), item(3, 'C')], products: [] })
   const names = (state: ListState) => sortItems(state.items).pending.map(i => i.name)
 
   it('moves an item to another place', () => {
     const state = three()
     const ids = moveTo(sortItems(state.items).pending, ID(3), 0)
-    expect(names(applyOp(state, { kind: 'order', ids }, at))).toEqual(['C', 'A', 'B'])
+    expect(names(applyOp(state, { kind: 'order', listId: LIST, ids }, at))).toEqual(['C', 'A', 'B'])
     expect(names(state)).toEqual(['A', 'B', 'C'])
   })
 
   it('keeps items missing from the order after the given ones', () => {
     const state = three()
-    expect(names(applyOp(state, { kind: 'order', ids: [ID(2)] }, at))).toEqual(['B', 'A', 'C'])
+    expect(names(applyOp(state, { kind: 'order', listId: LIST, ids: [ID(2)] }, at))).toEqual(['B', 'A', 'C'])
   })
 
   it('sends an item back from the cart to the end', () => {
-    const state: ListState = { items: [item(1, 'A', { checked: true }), item(2, 'B'), item(3, 'C')], products: [] }
+    const state: ListState = { lists, defaultListId: null, items: [item(1, 'A', { checked: true }), item(2, 'B'), item(3, 'C')], products: [] }
     expect(names(applyOp(state, { kind: 'patch', id: ID(1), body: { checked: false } }, at))).toEqual(['B', 'C', 'A'])
   })
 
   it('puts an undone item back in its place', () => {
-    const state: ListState = { items: [item(1, 'A'), item(3, 'C')], products: [] }
-    const next = applyOp(state, { kind: 'put', id: ID(2), body: { name: 'B', quantity: '', checked: false, position: 2 } }, at)
+    const state: ListState = { lists, defaultListId: null, items: [item(1, 'A'), item(3, 'C')], products: [] }
+    const next = applyOp(state, { kind: 'put', id: ID(2), body: { listId: LIST, name: 'B', quantity: 1, checked: false, position: 2 } }, at)
     expect(names(next)).toEqual(['A', 'B', 'C'])
   })
 })

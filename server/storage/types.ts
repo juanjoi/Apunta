@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION, type Data } from '#shared/schemas'
+import { ulid } from '#shared/ulid'
 
 /**
  * Storage contract. The whole dataset fits in memory: reads are served from
@@ -21,6 +22,10 @@ export interface Store {
   healthy(): Promise<boolean>
 }
 
-export function emptyData(): Data {
-  return { schemaVersion: SCHEMA_VERSION, items: [], products: [] }
+/** Name of the list every installation starts with. */
+export const FIRST_LIST_NAME = 'Compra'
+
+export function emptyData(now = new Date()): Data {
+  const list = { id: ulid(now.getTime()), name: FIRST_LIST_NAME, position: 1, createdAt: now.toISOString() }
+  return { schemaVersion: SCHEMA_VERSION, lists: [list], defaultListId: list.id, items: [], products: [] }
 }

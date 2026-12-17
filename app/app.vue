@@ -20,12 +20,22 @@ function onDrop(event: SortableEvent) {
   if (id && event.newIndex !== undefined) list.move(id, event.newIndex)
 }
 
-const status = computed(() => {
+/** Offline notice: it stays, so it is worth the room it takes. */
+const offline = computed(() => {
+  if (list.online.value) return ''
   const unsent = list.unsent.value
-  if (!list.online.value) {
-    return unsent > 0 ? `Sin conexión · ${unsent} ${unsent === 1 ? 'cambio' : 'cambios'} por enviar` : 'Sin conexión'
-  }
-  return unsent > 0 ? 'Enviando…' : ''
+  return unsent > 0 ? `Sin conexión · ${unsent} ${unsent === 1 ? 'cambio' : 'cambios'} por enviar` : 'Sin conexión'
+})
+
+/**
+ * Switching lists slides the content: forwards if the new one is further
+ * right in the bar, backwards if it is to the left.
+ */
+const slide = ref<'slide-next' | 'slide-prev'>('slide-next')
+watch(() => list.current.value?.id, (now, before) => {
+  const ids = list.lists.value.map(entry => entry.id)
+  const from = before ? ids.indexOf(before) : -1
+  slide.value = from !== -1 && ids.indexOf(now ?? '') < from ? 'slide-prev' : 'slide-next'
 })
 
 /** Brings the product into view and makes it blink, so it is clear where it went. */
@@ -44,20 +54,13 @@ async function onAdded({ id, result }: { id: string, result: 'added' | 'exists' 
   <div class="app">
     <NuxtPwaManifest />
     <header class="top">
-      <h1 class="brand">
-        ¡Apunta!
-      </h1>
-      <span
-        v-if="list.pending.value.length"
-        class="count"
-        :aria-label="`${list.pending.value.length} por comprar`"
-      >{{ list.pending.value.length }}</span>
+      <TopBar />
       <p
-        v-if="status"
+        v-if="offline"
         class="status"
         role="status"
       >
-        {{ status }}
+        {{ offline }}
       </p>
     </header>
 
@@ -68,67 +71,93 @@ async function onAdded({ id, result }: { id: string, result: 'added' | 'exists' 
       >
         Cargando…
       </p>
-      <template v-else>
-        <VueDraggable
-          v-if="list.pending.value.length"
-          v-model="pending"
-          tag="ul"
-          class="items"
-          aria-label="Por comprar"
-          handle=".grip"
-          :animation="150"
-          :force-fallback="true"
-          :fallback-tolerance="4"
-          :scroll-sensitivity="80"
-          ghost-class="ghost"
-          chosen-class="chosen"
-          drag-class="drag"
-          @update="onDrop"
-        >
-          <ItemRow
-            v-for="item in pending"
-            :key="item.id"
-            :item="item"
-            :flash="item.id === flashId"
-          />
-        </VueDraggable>
-        <div
-          v-else
-          class="empty"
-        >
-          <p class="empty-title">
-            Nada que comprar
-          </p>
-          <p>Apunta abajo lo que falte en casa.</p>
-        </div>
-
-        <section
-          v-if="list.checked.value.length"
-          class="cart"
-          aria-labelledby="cart-title"
-        >
-          <header class="cart-header">
-            <h2 id="cart-title">
-              En el carro
-              <span class="count count-muted">{{ list.checked.value.length }}</span>
-            </h2>
-            <button
-              class="btn btn-ghost"
-              @click="list.clearChecked()"
+      <!-- Both pages share one grid cell, so the old one leaves while the new one comes in. -->
+      <div
+        v-else
+        class="pages"
+      >
+        <Transition :name="slide">
+          <div
+            :key="list.current.value?.id"
+            class="page"
+          >
+            <!-- Each part starts with a row like the others, with its name and count. -->
+            <h2
+              id="pending-title"
+              class="section-row"
             >
-              Vaciar
-            </button>
-          </header>
-          <ul class="items">
-            <ItemRow
-              v-for="item in list.checked.value"
-              :key="item.id"
-              :item="item"
-              :flash="item.id === flashId"
-            />
-          </ul>
-        </section>
-      </template>
+              <span class="section-name">Por coger</span>
+              <span
+                v-if="list.pending.value.length"
+                class="section-count"
+              >{{ list.pending.value.length }}</span>
+            </h2>
+            <VueDraggable
+              v-if="list.pending.value.length"
+              v-model="pending"
+              tag="ul"
+              class="items"
+              aria-labelledby="pending-title"
+              handle=".grip"
+              :animation="150"
+              :force-fallback="true"
+              :fallback-tolerance="4"
+              :scroll-sensitivity="80"
+              ghost-class="ghost"
+              chosen-class="chosen"
+              drag-class="drag"
+              @update="onDrop"
+            >
+              <ItemRow
+                v-for="item in pending"
+                :key="item.id"
+                :item="item"
+                :flash="item.id === flashId"
+              />
+            </VueDraggable>
+            <div
+              v-else
+              class="empty"
+            >
+              <p class="empty-title">
+                Nada que comprar
+              </p>
+              <p>Apunta abajo lo que falte en casa.</p>
+            </div>
+
+            <section
+              v-if="list.checked.value.length"
+              class="cart"
+              aria-labelledby="cart-title"
+            >
+              <div class="section-row in-cart">
+                <h2
+                  id="cart-title"
+                  class="section-title"
+                >
+                  <span class="section-name">En el carro</span>
+                  <span class="section-count">{{ list.checked.value.length }}</span>
+                </h2>
+                <button
+                  type="button"
+                  class="section-action"
+                  @click="list.clearChecked()"
+                >
+                  Vaciar
+                </button>
+              </div>
+              <ul class="items">
+                <ItemRow
+                  v-for="item in list.checked.value"
+                  :key="item.id"
+                  :item="item"
+                  :flash="item.id === flashId"
+                />
+              </ul>
+            </section>
+          </div>
+        </Transition>
+      </div>
     </main>
 
     <AddBar @added="onAdded" />
@@ -141,19 +170,11 @@ async function onAdded({ id, result }: { id: string, result: 'added' | 'exists' 
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: calc(0.75rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) 0.75rem calc(1rem + env(safe-area-inset-left));
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  padding-top: env(safe-area-inset-top);
+  background: var(--surface);
 }
-.brand { font-size: 1.6rem; color: var(--accent); }
 .status {
-  flex-basis: 100%;
-  margin: 0;
+  margin: 0.5rem calc(0.75rem + env(safe-area-inset-right)) 0 calc(0.75rem + env(safe-area-inset-left));
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
   background: var(--warn-bg);
@@ -165,19 +186,80 @@ async function onAdded({ id, result }: { id: string, result: 'added' | 'exists' 
 .main {
   max-width: 36rem;
   margin: 0 auto;
-  padding: 0 calc(0.75rem + env(safe-area-inset-right)) var(--addbar-space) calc(0.75rem + env(safe-area-inset-left));
+  padding: 0 env(safe-area-inset-right) var(--addbar-space) env(safe-area-inset-left);
+  overflow-x: clip;
 }
-.cart { margin-top: 1.5rem; }
-.cart-header {
+
+/*
+ * Switching lists, like turning a page: to a list further right, everything
+ * goes off to the left and the new one comes in from the right; to one on
+ * the left, the other way round.
+ */
+.pages { display: grid; }
+.page { grid-area: 1 / 1; min-width: 0; }
+.slide-next-enter-active,
+.slide-prev-enter-active,
+.slide-next-leave-active,
+.slide-prev-leave-active { transition: transform 0.5s cubic-bezier(0.45, 0, 0.15, 1); }
+.slide-next-leave-active,
+.slide-prev-leave-active { pointer-events: none; }
+.slide-next-enter-from,
+.slide-prev-leave-to { transform: translateX(calc(100% + 1.5rem)); }
+.slide-next-leave-to,
+.slide-prev-enter-from { transform: translateX(calc(-100% - 1.5rem)); }
+/*
+ * The row that opens each part: as tall as a product row, in another colour,
+ * with the name in small capitals and the count in a circle.
+ */
+.section-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 0.25rem 0.5rem;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  margin: 0;
+  padding: 0 0 0 2.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.cart-header h2 { font-size: 1rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem; }
+.section-title { flex: 1; display: flex; align-items: center; gap: 0.5rem; margin: 0; font: inherit; }
+.section-count {
+  display: grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+.in-cart .section-count { background: var(--border-strong); color: var(--surface); }
+/* Vaciar is a cell on the right, where the quantity is in the rows below. */
+.section-action {
+  align-self: stretch;
+  /* As wide as the quantity cell: two 2.1rem buttons and the 1.1rem number. */
+  flex: none;
+  width: calc(5.3rem + 1px);
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.section-action:active { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 /* Dragging (RF-15): a faded gap where it will land, and the copy under the finger. */
 .items :deep(.ghost) { opacity: 0.35; }
-.items :deep(.chosen) { box-shadow: 0 0 0 3px var(--accent); }
+.items :deep(.chosen) { box-shadow: inset 0 0 0 2px var(--accent); }
 /*
  * The copy that follows the pointer is moved with an inline transform on every
  * move: nothing else may transform, transition or animate it.

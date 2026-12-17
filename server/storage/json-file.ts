@@ -2,12 +2,13 @@ import { copyFile, mkdir, open, readFile, rename, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { dataSchema, type Data } from '#shared/schemas'
 import { MemoryStore } from './memory'
+import { migrate } from './migrations'
 import { emptyData } from './types'
 
 /**
  * Store backed by a single JSON file (RNF-10): atomic writes through a
- * temporary file and a rename, one serialized writer and the previous
- * version kept as `.bak`.
+ * temporary file and a rename, one serialized writer, the previous
+ * version kept as `.bak` and a schema version to migrate the file.
  */
 export class JsonFileStore extends MemoryStore {
   private constructor(private readonly file: string, data: Data) {
@@ -27,11 +28,20 @@ export class JsonFileStore extends MemoryStore {
     }
 
     if (raw === null) {
-      const store = new JsonFileStore(file, emptyData())
-      await store.persist(emptyData())
+      const data = emptyData()
+      const store = new JsonFileStore(file, data)
+      await store.persist(data)
       return store
     }
-    return new JsonFileStore(file, dataSchema.parse(addPositions(JSON.parse(raw))))
+    const { data, migrated } = migrate(JSON.parse(raw))
+    const parsed = dataSchema.parse(data)
+    const store = new JsonFileStore(file, parsed)
+    if (migrated) {
+      // The file as it was, in case the migration has to be undone.
+      await copyFile(file, `${file}.${timestamp()}.pre-migration`)
+      await store.persist(parsed)
+    }
+    return store
   }
 
   override async healthy() {
@@ -64,16 +74,6 @@ export class JsonFileStore extends MemoryStore {
   }
 }
 
-/**
- * Files written before items had a position (RF-15) get one, following the
- * order in which they were added.
- */
-function addPositions(raw: unknown): unknown {
-  const items = (raw as { items?: unknown })?.items
-  if (!Array.isArray(items) || items.every(item => typeof item?.position === 'number')) return raw
-  const sorted = [...items].sort((a, b) => String(a?.createdAt).localeCompare(String(b?.createdAt)))
-  sorted.forEach((item, index) => {
-    if (item && typeof item === 'object') item.position ??= index + 1
-  })
-  return raw
+function timestamp() {
+  return new Date().toISOString().replace(/[:.]/g, '-')
 }
