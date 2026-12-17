@@ -25,7 +25,8 @@ Dos productos son el mismo aunque cambien mayúsculas, tildes o espacios: *Café
 | RF-13 | *Vaciar* quita de una vez todo lo que está en el carro |
 | RF-14 | Quitar un producto y vaciar el carro se pueden deshacer desde el aviso que aparece; lo quitado vuelve a su sitio |
 | RF-15 | El orden de lo pendiente se cambia arrastrando cada producto por su asa, con ratón o con el dedo, y es el mismo en todos los dispositivos. Lo nuevo, y lo que vuelve del carro, va al final |
-| RF-16 | La cantidad es un número entero entre 1 y 99. Se cambia con − y +, a ambos lados del número, tanto en la barra para añadir como en cada producto pendiente, en cualquier momento. En el carro se muestra si es más de 1 |
+| RF-16 | La cantidad es un número entero entre 1 y 99. Se cambia con − y +, a ambos lados del número, tanto en la barra para añadir como en cada producto pendiente, en cualquier momento. En el carro se ve igual, pero no se puede cambiar |
+| RF-17 | En un producto pendiente con cantidad 1, el − se cambia por una papelera que lo quita de la lista, sin pasar por el carro; se puede deshacer desde el aviso (RF-14) |
 
 ### Sugerencias
 

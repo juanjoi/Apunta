@@ -13,7 +13,10 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'es' },
       title: '¡Apunta!',
       meta: [
-        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        // resizes-content: with the keyboard open, the page shrinks instead of
+        // sliding up, so the top bar stays in sight and the add bar sits on
+        // the keyboard (Chrome on Android).
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
         { name: 'description', content: 'La lista de la compra de casa' },
         { name: 'theme-color', content: ACCENT },
       ],

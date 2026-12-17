@@ -143,7 +143,9 @@ function remove() {
           :model-value="item.quantity"
           :label="item.name"
           :disabled="item.checked"
+          removable
           @update:model-value="quantity => list.setQuantity(item.id, quantity)"
+          @remove="list.remove(item.id)"
         />
       </div>
     </template>
